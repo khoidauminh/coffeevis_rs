@@ -95,9 +95,7 @@ impl AudioBuffer {
             self.writeend += 1;
         }
 
-        if self.delayend + CHUNK_SIZE < self.writeend {
-            self.delayend += CHUNK_SIZE;
-        }
+        self.delayend = self.writeend.saturating_div(CHUNK_SIZE) * CHUNK_SIZE;
 
         self.rotatessincewrite = self.rotatessincelastwrite;
         self.rotatessincelastwrite = 0;

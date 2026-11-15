@@ -238,8 +238,8 @@ impl ApplicationHandler for WindowState {
                     let now = Instant::now();
                     let next = self.last_draw + *refresh_rate;
                     let waitfor = next.duration_since(now);
-                    self.last_draw = now + waitfor;
                     thread::sleep(waitfor);
+                    self.last_draw = Instant::now();
                 }
             }
 
