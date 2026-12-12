@@ -329,11 +329,11 @@ pub fn winit_main(prog: Program) {
 
     event_loop.set_control_flow(ControlFlow::Wait);
     event_loop
-        .run_app(WindowState {
+        .run_app(Box::new(WindowState {
             prog,
             renderer: None,
             final_buffer_size: PhysicalSize::<u32>::new(0, 0),
             last_draw: Instant::now(),
-        })
+        }))
         .unwrap();
 }
