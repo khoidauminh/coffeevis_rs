@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::env;
+mod containers;
 mod audio;
 mod data;
 mod graphics;

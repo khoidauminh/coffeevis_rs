@@ -1,3 +1,4 @@
+use crate::containers::Wrap;
 use crate::graphics::P2;
 use crate::math::Cplx;
 use crate::visualizers::{Visualizer, VisualizerArgs};
@@ -31,7 +32,7 @@ impl Visualizer for Ring {
         for i in 1..loop_range {
             let di = i * RANGE / loop_range;
 
-            let smp = stream.get(di) - stream.get(di.saturating_sub(1)).scale(0.7);
+            let smp = *stream.peek_latest().get_wrapped(di) - stream.peek_latest().get_wrapped(i.saturating_sub(1)).scale(0.7);
 
             let p = (smp * Cplx::new(0.65, 0.0) + Cplx::new(0.4, 0.4))
                 * crate::math::cos_sin(di as f32 * rate);
@@ -49,7 +50,5 @@ impl Visualizer for Ring {
             pix.mixerd();
             pix.plot(P2(x / 2 + width_top_h, y / 2 + height_top_h));
         }
-
-        stream.autoslide();
     }
 }

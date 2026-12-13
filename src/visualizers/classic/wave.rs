@@ -1,11 +1,16 @@
 use crate::{
-    graphics::P2,
-    visualizers::{Visualizer, VisualizerArgs},
+    containers::ContiguousFixedQueue, graphics::P2, math::Cplx, visualizers::{Visualizer, VisualizerArgs},
 };
 
-const PERBYTE: usize = 16; // like percent but ranges from 0..256
+pub struct Wave {
+    samples: ContiguousFixedQueue<Cplx, 1024>
+}
 
-pub struct Wave;
+impl Default for Wave {
+    fn default() -> Self {
+        Self {samples: ContiguousFixedQueue::new()}
+    }
+}
 
 impl Visualizer for Wave {
     fn name(&self) -> &'static str {
@@ -15,13 +20,13 @@ impl Visualizer for Wave {
     fn perform(&mut self, args: VisualizerArgs) {
         let VisualizerArgs { pix, stream, .. } = args;
 
-        let l = (stream.len() * PERBYTE) >> 8;
+        stream.get_new(&mut self.samples);
 
         let (width, height) = pix.logical_sizeu();
 
         for x in 0..width {
-            let i = l * x / width;
-            let smp = stream.get(l - i);
+            let i = self.samples.len() * x / width;
+            let smp = self.samples.get_slice()[i];
 
             let r: u8 = (smp.0 * 144.0 + 128.0) as u8;
             let b: u8 = (smp.1 * 144.0 + 128.0) as u8;
@@ -31,7 +36,5 @@ impl Visualizer for Wave {
             pix.mixerm();
             pix.rect(P2(x as i32, 0), 1, height);
         }
-
-        stream.autoslide();
     }
 }

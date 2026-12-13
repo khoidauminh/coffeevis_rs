@@ -1,7 +1,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use crate::graphics::Pixel;
-use crate::math::{self, Cplx, fast};
+use crate::math::{self, fast};
 use crate::visualizers::{Visualizer, VisualizerArgs};
 
 // soft shaking
@@ -37,9 +37,8 @@ impl Visualizer for Shaky {
     fn perform(&mut self, args: VisualizerArgs) {
         let VisualizerArgs { pix, stream, .. } = args;
 
-        let mut data_f = [Cplx::zero(); 512];
-        stream.read(&mut data_f);
-
+        let mut data_f = stream.peek_latest().to_owned();
+  
         let sizef = pix.logical_width().min(pix.logical_height()) as f32;
 
         math::integrate_inplace(&mut data_f, 128, math::Normalize::No);

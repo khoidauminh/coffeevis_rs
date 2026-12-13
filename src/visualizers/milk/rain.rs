@@ -1,15 +1,11 @@
 use std::cell::RefCell;
 
 use crate::{
-    audio::AudioBuffer,
-    data::{DEFAULT_SIZE_WIN, Program},
-    graphics::{Argb, P2, Painter, Pixel},
-    math::{
+    audio::AudioBuffer, containers::Wrap, data::{DEFAULT_SIZE_WIN, Program}, graphics::{Argb, P2, Painter, Pixel}, math::{
         Cplx,
         interpolate::linearf,
         rng::{random_float, random_int},
-    },
-    visualizers::{Visualizer, VisualizerArgs},
+    }, visualizers::{Visualizer, VisualizerArgs},
 };
 
 #[derive(Copy, Clone)]
@@ -168,9 +164,9 @@ impl Visualizer for Rain {
 
         let mut new_volume: f32 = 0.0;
         {
-            let mut y: f32 = stream.get(0).into();
+            let mut y: f32 = (*stream.peek_latest().get_wrapped(0)).into();
             for i in 1..200 {
-                y = y + 0.25 * (stream.get(i).max() - y);
+                y = y + 0.25 * (stream.peek_latest().get_wrapped(i).max() - y);
                 new_volume += y;
             }
         }
@@ -221,7 +217,5 @@ impl Visualizer for Rain {
 
         self.thunder.draw(pix);
         self.thunder.fade();
-
-        stream.autoslide();
     }
 }

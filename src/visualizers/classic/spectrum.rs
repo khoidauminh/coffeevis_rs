@@ -1,3 +1,4 @@
+use crate::containers::ContiguousFixedQueue;
 use crate::graphics::P2;
 use crate::math::Dct;
 use crate::math::{Cplx, interpolate::*};
@@ -7,10 +8,11 @@ use crate::visualizers::VisualizerArgs;
 const DCT_SIZE: usize = 1 << 9;
 const RANGE: usize = 64;
 const RANGEF: f32 = RANGE as f32;
-const SMOOTHING: f32 = 0.95;
+const SMOOTHING: f32 = 0.97;
 
 pub struct Spectrum {
-    buffer: [Cplx; RANGE + 1],
+    buffer: [Cplx; RANGE+1],
+    samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
     dct: Dct<Cplx>,
 }
 
@@ -18,6 +20,7 @@ impl Default for Spectrum {
     fn default() -> Self {
         Self {
             buffer: [Cplx::zero(); _],
+            samples: ContiguousFixedQueue::new(),
             dct: Dct::new(DCT_SIZE),
         }
     }
@@ -25,10 +28,8 @@ impl Default for Spectrum {
 
 impl Spectrum {
     fn prepare(&mut self, stream: &mut crate::AudioBuffer, delta: f32) {
-        let mut dct = [Cplx::zero(); DCT_SIZE];
-
-        stream.read(&mut dct);
-
+        stream.get_partial(&mut self.samples, stream.get_recommended_proportion());
+        let mut dct = self.samples.get_copy();
         self.dct.exec(&mut dct);
 
         dct.iter_mut().take(RANGE).enumerate().for_each(|(i, smp)| {
@@ -38,15 +39,13 @@ impl Spectrum {
 
         crate::audio::limiter(&mut dct[0..RANGE], 0.0, 0.90, |x| x.max());
 
-        self.buffer
+        self.buffer[..RANGE]
             .iter_mut()
             .zip(dct.iter())
             .for_each(|(smp, si)| {
                 smp.0 = decay(smp.0, si.0.abs(), delta);
                 smp.1 = decay(smp.1, si.1.abs(), delta);
             });
-
-        stream.autoslide();
     }
 }
 
@@ -104,7 +103,7 @@ impl Visualizer for Spectrum {
             pix.rect_xy(rect_l, middle);
             pix.rect_xy(middle, rect_r);
 
-            let s = stream.get((h - y) as usize);
+            let s = self.samples.get_slice()[(h - y) as usize];
             let c1 = if s.0 > 0.0 { 255 } else { 0 };
             let c2 = if s.1 > 0.0 { 255 } else { 0 };
 

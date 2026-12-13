@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use winit::window::Window;
 
 use crate::math::Cplx;
@@ -8,30 +9,24 @@ const AMP_PERSIST_LIMIT: f32 = 0.01;
 const REACT_FACTOR: f32 = 0.98;
 
 const BUFFER_CAPACITY: usize = 1 << 18;
-const CHUNK_SIZE: usize = 1024;
-const BUFFER_MASK: usize = BUFFER_CAPACITY - 1;
 
 pub struct AudioBuffer {
-    data: [Cplx; BUFFER_CAPACITY],
+    data: VecDeque<Cplx>,
+    latest: Vec<Cplx>,
     
-    writeend: usize,
-    delayend: usize,
-    readend: usize,
-    
-    rotatessincewrite: usize,
-    rotatessincelastwrite: usize,
+    last_arrived_samples_count: usize,
+    unread_samples_count: usize,
     
     sample_rate: usize,
 
-    lastinputsize: usize,
-
     silent: u8,
-
-    latency_ms: usize,
 
     max: f32,
 
     normalize: bool,
+
+    reads_since_last_write: usize,
+    recommended_proportion: f32,
 
     window: Option<&'static dyn Window>,
 }
@@ -39,15 +34,11 @@ pub struct AudioBuffer {
 impl AudioBuffer {
     pub const fn new() -> Self {
         Self {
-            data: [Cplx::zero(); _],
+            data: VecDeque::new(),
+            latest: Vec::new(),
 
-            writeend: 0,
-            delayend: 0,
-            readend: 0,
-
-            rotatessincewrite: 1,
-            rotatessincelastwrite: 1,
-            lastinputsize: 0,
+            last_arrived_samples_count: 0,
+            unread_samples_count: 0,
 
             sample_rate: 44100,
 
@@ -55,12 +46,17 @@ impl AudioBuffer {
 
             max: 0.0,
 
-            latency_ms: 0,
-
             normalize: true,
+
+            reads_since_last_write: 0,
+            recommended_proportion: 0.5,
 
             window: None,
         }
+    }
+
+    pub fn post_init(&mut self) {
+        self.data.reserve_exact(BUFFER_CAPACITY);
     }
 
     pub fn init_realtime_wakeup(&mut self, w: &'static dyn Window) {
@@ -75,10 +71,6 @@ impl AudioBuffer {
         self.sample_rate = rate;
     }
 
-    pub fn set_latency(&mut self, latency: usize) {
-        self.latency_ms = latency;
-    }
-
     pub fn deinit_realtime_wakeup(&mut self) {
         self.window = None;
     }
@@ -87,22 +79,33 @@ impl AudioBuffer {
         self.silent
     }
 
+    pub fn update_read_stat(&mut self) {
+        self.reads_since_last_write += 1;
+    }
+
+    pub fn get_recommended_proportion(&self) -> f32 {
+        self.recommended_proportion
+    }
+    
+    pub fn update_write_stat(&mut self) {
+        self.recommended_proportion = 1.0 / (self.reads_since_last_write + 1) as f32;
+        self.reads_since_last_write = 0;
+    }
+
     pub fn read_from_input(&mut self, in_buffer: &[f32]) {
         let copysize = in_buffer.len() / 2;
 
-        for s in in_buffer.chunks_exact(2) {
-            self.data[self.writeend & BUFFER_MASK] = Cplx::from_slice(s);
-            self.writeend += 1;
-        }
-
-        self.delayend = self.writeend.saturating_div(CHUNK_SIZE) * CHUNK_SIZE;
-
-        self.rotatessincewrite = self.rotatessincelastwrite;
-        self.rotatessincelastwrite = 0;
-
-        self.lastinputsize = copysize;
-
+        self.latest.clear();
+        self.latest.extend(in_buffer.chunks_exact(2).map(Cplx::from_slice));
         self.post_process();
+
+        self.data.extend(&self.latest);
+        self.data.retain_back(BUFFER_CAPACITY);
+
+        self.update_write_stat();
+
+        self.last_arrived_samples_count = copysize;
+        self.unread_samples_count += copysize;
     }
 
     pub fn set_normalize(&mut self, b: bool) {
@@ -110,13 +113,11 @@ impl AudioBuffer {
     }
 
     fn post_process(&mut self) {
-        let range = self.writeend - self.lastinputsize..self.writeend;
-
         let max = {
             let mut max = 0.0f32;
 
-            for i in range.clone() {
-                max = max.max(self.data[i & BUFFER_MASK].max());
+            for i in self.latest.iter() {
+                max = max.max(i.max());
             }
 
             max
@@ -138,39 +139,36 @@ impl AudioBuffer {
         if self.normalize {
             let scale: f32 = 1.0 / self.max.max(AMP_PERSIST_LIMIT);
 
-            for i in range.clone() {
-                self.data[i & BUFFER_MASK] *= scale;
+            for i in self.latest.iter_mut() {
+                *i *= scale;
             }
-
         }
     }
 
-    pub fn read(&self, out: &mut [Cplx]) {
-        let start = self.readend.saturating_sub(out.len());
-        let end = self.readend;
-
-        for i in start..end {
-            out[i - start] = self.data[i & BUFFER_MASK];
-        }
+    #[allow(unused)]
+    /// Read all the data and consume them.
+    pub fn get_new<C: Extend<Cplx>>(&mut self, container: &mut C) {
+        container.extend(self.data.iter().cloned());
+        self.data.clear();
+        self.update_read_stat();
     }
 
-    pub fn input_size(&self) -> usize {
-        self.lastinputsize
+    #[allow(unused)]
+    // Get a portion of all the new samples at a time, consume said proportion.
+    pub fn get_partial<C: Extend<Cplx>>(&mut self, container: &mut C, amount: f32) {
+        let amount = (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize;
+        container.extend(self.data.iter().take(amount).cloned());
+        self.data.retain_back(self.data.len() - amount);
+        self.update_read_stat();
     }
 
-    pub fn len(&self) -> usize {
-        self.data.len()
+    #[allow(unused)]
+    /// Peek into the newest samples but dont consume them.
+    pub fn peek_latest(&self) -> &[Cplx] {
+        &self.latest
     }
 
-    pub fn autoslide(&mut self) {
-        let diff = self.delayend.saturating_sub(self.latency_ms * self.sample_rate / 1000).saturating_sub(self.readend);
-        let diff = diff / (self.rotatessincewrite + 3);
-        self.readend += diff;
-        self.rotatessincelastwrite += 1;
-    }
-
-    pub fn get(&self, i: usize) -> Cplx {
-        let i = self.readend.wrapping_sub(i) & BUFFER_MASK;
-        self.data[i]
+    pub fn last_arrived_samples_count(&self) -> usize {
+        self.last_arrived_samples_count
     }
 }

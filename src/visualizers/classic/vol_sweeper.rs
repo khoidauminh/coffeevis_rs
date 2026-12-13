@@ -1,3 +1,4 @@
+use crate::containers::Wrap;
 use crate::data::SAMPLE_SIZE;
 use crate::graphics::P2;
 use crate::math::fast::sin_norm;
@@ -22,7 +23,7 @@ impl Visualizer for VolSweeper {
         let w = {
             let mut sum = 0.0;
             for i in 0..SAMPLE_SIZE / 4 {
-                sum += stream.get(i).l1_norm();
+                sum += stream.peek_latest().get_wrapped(i).l1_norm();
             }
             (sum / (SAMPLE_SIZE / 3) as f32 * pix.logical_width() as f32) as usize
         };
@@ -52,7 +53,5 @@ impl Visualizer for VolSweeper {
                 self.pong ^= true;
             }
         }
-
-        stream.autoslide();
     }
 }

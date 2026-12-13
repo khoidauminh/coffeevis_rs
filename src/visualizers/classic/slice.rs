@@ -1,3 +1,4 @@
+use crate::containers::Wrap;
 use crate::graphics::{P2, Pixel};
 use crate::math::{Cplx, cos_sin, interpolate::linearf};
 use crate::visualizers::{Visualizer, VisualizerArgs};
@@ -26,7 +27,7 @@ impl Visualizer for Slice {
         let big_radius = (radius as i32 / 2) * 9 / 10;
         let big_radius_f = big_radius as f32;
 
-        let sizef = (stream.input_size() + 1) as f32;
+        let sizef = (stream.last_arrived_samples_count() + 1) as f32;
         let bass_low = 1.0 / sizef * 0.5;
         let bass_high = 1.0 / sizef * 2.0;
         // Dear god
@@ -36,7 +37,7 @@ impl Visualizer for Slice {
         let (sweep, high) = {
             let mut high = Cplx::zero();
             let mut bin = Cplx::zero();
-            for i in 0..stream.input_size() {
+            for i in 0..stream.last_arrived_samples_count() {
                 let (j, j_high) = {
                     let i = i as f32;
                     let t = i / sizef;
@@ -46,8 +47,8 @@ impl Visualizer for Slice {
                     )
                 };
 
-                high += stream.get(i) * j_high;
-                bin += stream.get(i) * j;
+                high += *stream.peek_latest().get_wrapped(i) * j_high;
+                bin += *stream.peek_latest().get_wrapped(i) * j;
             }
 
             ((bin.l1_norm() / sizef * 2.).min(TAU), high.l1_norm())
@@ -84,8 +85,6 @@ impl Visualizer for Slice {
         pix.color(0xFF_FF_FF_FF);
         pix.mixerd();
         pix.circle(center, small_radius, true);
-
-        stream.autoslide();
 
         self.angle_amp = mt;
     }

@@ -1,11 +1,15 @@
+#![allow(warnings)]
+
+use std::collections::{VecDeque};
+
 use arrayvec::ArrayVec;
 
-use crate::graphics::Pixel;
+use crate::graphics::{Pixel};
 
 use crate::audio::MovingAverage;
 
 use crate::graphics::P2;
-use crate::math::interpolate::linearfc;
+use crate::math::interpolate::{linearf, linearfc};
 use crate::visualizers::misc::crt_patch::CrtPatch;
 use crate::visualizers::{Visualizer, VisualizerArgs};
 
@@ -47,9 +51,13 @@ impl Visualizer for Vectorscope {
 
         pix.clear();
 
-        let mut smoothed_sample = MovingAverage::<_, SMOOTH_SIZE>::init();
+        let mut smoothed_sample = MovingAverage::<Cplx, SMOOTH_SIZE>::init();
 
-        let get_cplx = |di| Cplx::new(stream.get(di).0, stream.get(di + PHASE_OFFSET).1) * 0.85;
+        let latest = stream.peek_latest();
+
+        let get_cplx = |di: usize| {
+            Cplx::new(latest[di % latest.len()].0, latest[(di + PHASE_OFFSET) % latest.len()].1) * 0.85
+        };
 
         for _ in 0..SMOOTH_SIZE {
             let sample = get_cplx(di);
@@ -74,8 +82,6 @@ impl Visualizer for Vectorscope {
         }
 
         self.draw_cross(pix);
-
-        stream.autoslide();
     }
 }
 
@@ -112,50 +118,148 @@ const LOWPASS_FACTOR: f32 = 0.01;
 const SHIFTBACK: usize = 50;
 const STORESIZE: usize = 6;
 
+const CACHE_BUFFER_SIZE: usize = BUFFER_SIZE * 2;
+const TRIGGER_T_POSITIVE: f32 = 0.02;
+const TRIGGER_T_NEGATIVE: f32 = -0.02;
+
 pub struct Oscilloscope {
+    trigger_point: usize,
+    cache: VecDeque<Cplx>,
     crt: CrtPatch,
 }
 
 impl Oscilloscope {
     pub fn new() -> Self {
         Self {
+            trigger_point: 0,
+            cache: VecDeque::from(vec![Cplx::zero(); CACHE_BUFFER_SIZE]),
             crt: CrtPatch::default(),
         }
     }
 }
 
-impl Visualizer for Oscilloscope {
-    fn name(&self) -> &'static str {
-        "Oscilloscope"
+impl Oscilloscope {
+    fn find_crossing_point(&self) -> Option<usize> {
+        let mut iter = self.cache.iter().enumerate();
+        let mut is_positive = true;
+        let mut zeros = arrayvec::ArrayVec::<usize, 4>::new();
+        let mut smoothed = 0.0f32;
+        let mut smoothed_old_1 = 0.032; 
+        let mut smoothed_old_2 = 0.0f32;
+
+        for (_, smp) in iter.by_ref().take(START) {
+            smoothed = linearf(smoothed, smp.mid(), LOWPASS_FACTOR);
+        }
+
+        for (i, smp) in iter {
+            if zeros.is_full() {
+                break;
+            }
+
+            smoothed = linearf(smoothed, smp.mid(), LOWPASS_FACTOR);
+            // if is_positive {
+            //     if mid <= TRIGGER_T_NEGATIVE {
+            //         zeros.push(i);
+            //     }
+            // } else {
+            //     if mid >= TRIGGER_T_POSITIVE {
+            //         is_positive = true;
+            //         zeros.push(i);
+            //     }
+            // }
+
+            if smoothed_old_2 >= 0.0 && smoothed < 0.0 {
+                zeros.push(i);
+            }
+
+            smoothed_old_2 = smoothed_old_1;
+            smoothed_old_1 = smoothed;
+        }
+
+        zeros.last().copied()
     }
 
-    fn perform(&mut self, mut args: VisualizerArgs) {
+    fn perform_2(&mut self, mut args: VisualizerArgs) {
+        let VisualizerArgs { pix, stream, .. } = &mut args;
+        stream.get_new(&mut self.cache);
+
+        self.cache.retain_back(CACHE_BUFFER_SIZE);
+        
+        self.trigger_point = self.find_crossing_point().unwrap_or(0);
+
+        let size = pix.logical_size();
+
+        let center = size.1 as f32 * 0.5;
+        let scale = center * 0.7;
+        let w = size.0.max(1) as usize;
+
+        let index_scale = BUFFER_SIZE as f32 / w as f32;
+
+        let samplexperpixel = (BUFFER_SIZE + w) / w;
+        let samplewindow = samplexperpixel * size.0 as usize;
+        let samplewindowmiddle = samplewindow / 2;
+
+        pix.clear();
+
+        for x in (0..size.0 as usize) { 
+            let iend = {
+                let xscaled = (x as f32 * index_scale) as usize;
+                self.trigger_point + xscaled
+            };
+            let istart = iend.saturating_sub(samplexperpixel);
+
+            let mut lmin = 100.0f32;
+            let mut lmax = -100.0f32;
+            let mut rmin = 100.0f32;
+            let mut rmax = -100.0f32;
+
+            for smp in self.cache.iter().take(iend).skip(istart) {
+                let l = smp.0;
+                let r = smp.1;
+
+                lmin = lmin.min(l);
+                lmax = lmax.max(l);
+
+                rmin = rmin.min(r);
+                rmax = rmax.max(r);
+            }
+
+            lmin = lmin * scale + center;
+            lmax = lmax * scale + center;
+
+            rmin = rmin * scale + center;
+            rmax = rmax * scale + center;
+
+            pix.mixer(u32::or);
+            pix.color(u32::compose([255, 0, 55, 255]));
+            pix.rect(P2(x as i32, lmin as i32), 1, (lmax - lmin) as usize);
+            pix.color(u32::compose([255, 0, 255, 55]));
+            pix.rect(P2(x as i32, rmin as i32), 1, (rmax - rmin) as usize);
+        }
+
+        self.crt.perform(args);
+    }
+
+    fn perform_1(&mut self, mut args: VisualizerArgs) {
         let VisualizerArgs { pix, stream, .. } = &mut args;
 
-        let mut buffer = [Cplx::zero(); BUFFER_SIZE + PADDING];
-        stream.read(&mut buffer);
+        // let mut buffer = vec![Cplx::zero(); BUFFER_SIZE + PADDING];
+        self.cache.retain_back(CACHE_BUFFER_SIZE);
+        stream.get_new(&mut self.cache);
 
         let mut indices = ArrayVec::<usize, STORESIZE>::new();
         let mut smp1 = Cplx::zero();
         let mut smp2 = Cplx::zero();
         let mut smp3 = Cplx::zero();
 
-        for &smp in buffer.iter().take(START).skip(START - PRESMOOTH) {
+        for &smp in self.cache.iter().take(START).skip(START - PRESMOOTH) {
             smp3 = linearfc(smp3, smp, LOWPASS_FACTOR);
             smp1 = smp2;
             smp2 = smp3;
         }
 
         indices.push(START);
-        for (i, &smp) in buffer.iter().enumerate().skip(START).take(PADDING) {
-            if smp1.0 >= 0.0 && smp3.0 < 0.0 {
-                indices.push(i);
-            }
-
-            if indices.is_full() {
-                break;
-            }
-
+        for (i, &smp) in self.cache.iter().enumerate().skip(START).take(PADDING) {
             if smp1.0 >= 0.0 && smp3.0 < 0.0 {
                 indices.push(i);
             }
@@ -186,8 +290,6 @@ impl Visualizer for Oscilloscope {
             .unwrap()
             .saturating_sub(samplewindowmiddle + SHIFTBACK);
 
-        stream.autoslide();
-
         pix.clear();
 
         for x in 0..size.0 as usize {
@@ -199,7 +301,7 @@ impl Visualizer for Oscilloscope {
             let mut rmin = 100.0f32;
             let mut rmax = -100.0f32;
 
-            for smp in buffer.iter().take(iend).skip(istart) {
+            for smp in self.cache.iter().take(iend).skip(istart) {
                 let l = smp.0;
                 let r = smp.1;
 
@@ -224,5 +326,15 @@ impl Visualizer for Oscilloscope {
         }
 
         self.crt.perform(args);
+    }
+}
+
+impl Visualizer for Oscilloscope {
+    fn name(&self) -> &'static str {
+        "Oscilloscope"
+    }
+
+    fn perform(&mut self, args: VisualizerArgs) {
+        self.perform_1(args);
     }
 }

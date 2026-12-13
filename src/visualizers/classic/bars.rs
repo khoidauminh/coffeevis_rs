@@ -1,30 +1,36 @@
+use crate::containers::ContiguousFixedQueue;
 use crate::data::FFT_SIZE as DCT_SIZE;
 use crate::graphics::{P2, Pixel};
 use crate::math::Dct;
 use crate::math::{self, Cplx, interpolate::linearf};
 use crate::visualizers::{Visualizer, VisualizerArgs};
+use crate::containers::Wrap;
 
 const MAX_BARS: usize = 144;
 const MAX_BARS1: usize = MAX_BARS + 1;
 
 pub struct Bars {
+    pub samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
 pub struct BarsCircle {
+    pub samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
-fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dct: &mut Dct<f32>) {
+fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dct: &mut Dct<f32>, samples: &mut ContiguousFixedQueue<Cplx, DCT_SIZE>) {
     let bar_num = bar_num + 1;
 
     let bnf = bar_num as f32;
 
+    stream.get_new(samples);
+
     let mut data_c = [0.0; DCT_SIZE];
     for (n, d) in data_c.iter_mut().enumerate() {
-        let smp = stream.get((DCT_SIZE - n) * 3 / 2);
+        let smp = samples.get_slice()[n];
         *d = smp.0 + smp.1;
     }
 
@@ -57,8 +63,6 @@ fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dc
             let accel = 0.95 + 0.025 * i_;
             *w = math::interpolate::decay(*w, *r, accel);
         });
-
-    stream.autoslide();
 }
 
 impl Visualizer for Bars {
@@ -75,7 +79,7 @@ impl Visualizer for Bars {
         let bnf = bar_num as f32;
         let bnf_recip = 1.0 / bnf;
 
-        prepare(stream, bar_num, &mut self.data, &mut self.dct);
+        prepare(stream, bar_num, &mut self.data, &mut self.dct, &mut self.samples);
 
         pix.clear();
         let size = pix.logical_sizeu();
@@ -114,7 +118,7 @@ impl Visualizer for Bars {
 
             let bar = (bar as usize).clamp(1, pix.logical_height());
 
-            let fade = (128.0 + stream.get(idx * 3 / 2).0 * 256.0) as u8;
+            let fade = (128.0 + stream.peek_latest().get_wrapped(idx * 3 / 2).0 * 256.0) as u8;
             let peak = (bar * 255 / pix.logical_height()) as u8;
             let _red = (fade.wrapping_mul(2) / 3).saturating_add(128).max(peak);
 
@@ -140,6 +144,7 @@ impl Visualizer for Bars {
 impl Default for Bars {
     fn default() -> Self {
         Self {
+            samples: ContiguousFixedQueue::new(),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }
@@ -149,6 +154,7 @@ impl Default for Bars {
 impl Default for BarsCircle {
     fn default() -> Self {
         Self {
+            samples: ContiguousFixedQueue::new(),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }
@@ -173,7 +179,7 @@ impl Visualizer for BarsCircle {
         let wh = pix.logical_width() as i32 / 2;
         let hh = pix.logical_height() as i32 / 2;
 
-        prepare(stream, bar_num, &mut self.data, &mut self.dct);
+        prepare(stream, bar_num, &mut self.data, &mut self.dct, &mut self.samples);
 
         pix.clear();
 
@@ -200,7 +206,7 @@ impl Visualizer for BarsCircle {
                 hh + ((sizef - bar) * angle.1) as i32 / 2,
             );
 
-            let pulse = (stream.get(i * 3 / 2).0 * 32768.0) as u8;
+            let pulse = (stream.peek_latest().get_wrapped(i * 3 / 2).0 * 32768.0) as u8;
             let peak = (bar as i32 * 255 / size).min(255) as u8;
 
             let r: u8 = 0;

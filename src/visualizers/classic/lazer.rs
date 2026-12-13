@@ -1,3 +1,4 @@
+use crate::containers::Wrap;
 use crate::data::SAMPLE_SIZE;
 use crate::math::{Cplx, interpolate::linearf};
 use crate::visualizers::{Visualizer, VisualizerArgs};
@@ -36,14 +37,14 @@ impl Visualizer for Lazer {
             let mut smooth = 0.0;
 
             for i in left {
-                smooth = linearf(smooth, stream.get(i).0, 0.1);
+                smooth = linearf(smooth, stream.peek_latest().get_wrapped(i).0, 0.1);
                 sum.0 += smooth;
             }
 
             let mut smooth = 0.0;
 
             for i in right {
-                smooth = linearf(smooth, stream.get(i).1, 0.1);
+                smooth = linearf(smooth, stream.peek_latest().get_wrapped(i).1, 0.1);
                 sum.1 += smooth;
             }
 

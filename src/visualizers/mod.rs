@@ -81,7 +81,7 @@ impl VisList {
                 Box::new(Shaky::default()),
                 Box::new(Slice::default()),
                 Box::new(VolSweeper::default()),
-                Box::new(Wave {}),
+                Box::new(Wave::default()),
                 Box::new(Rain::default()),
                 Box::new(Snake::default()),
                 // your visualizers go here.
