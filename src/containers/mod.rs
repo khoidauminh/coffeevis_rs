@@ -1,13 +1,13 @@
 pub struct ContiguousFixedQueue<T> {
     data: Vec<T>,
-    capacity: usize
+    length: usize
 }
 
 impl<T> ContiguousFixedQueue<T> {
-    pub fn new(capacity: usize) -> Self where T: Default + Clone {
+    pub fn new(length: usize) -> Self where T: Default + Clone {
         Self {
-            data: vec![T::default(); capacity],
-            capacity
+            data: vec![T::default(); length],
+            length
         }
     }
 
@@ -16,20 +16,20 @@ impl<T> ContiguousFixedQueue<T> {
     }
 
     fn drain(&mut self) {
-        let drain_amount = self.data.len().saturating_sub(self.capacity);
+        let drain_amount = self.data.len().saturating_sub(self.length);
         self.data.drain(..drain_amount);
     }
 
     fn should_drain(&self) -> bool {
-        self.data.len() >= self.capacity * 2
+        self.data.len() >= self.length * 2
     }
 
     pub fn get_slice(&self) -> &[T] {
-        &self.data[self.data.len() - self.capacity..]
+        &self.data[self.data.len() - self.length..]
     }
 
     pub fn len(&self) -> usize {
-        self.capacity
+        self.length
     }
 }
 
