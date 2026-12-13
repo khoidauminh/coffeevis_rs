@@ -10,18 +10,18 @@ const MAX_BARS: usize = 144;
 const MAX_BARS1: usize = MAX_BARS + 1;
 
 pub struct Bars {
-    pub samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
+    pub samples: ContiguousFixedQueue<Cplx>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
 pub struct BarsCircle {
-    pub samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
+    pub samples: ContiguousFixedQueue<Cplx>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
-fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dct: &mut Dct<f32>, samples: &mut ContiguousFixedQueue<Cplx, DCT_SIZE>) {
+fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dct: &mut Dct<f32>, samples: &mut ContiguousFixedQueue<Cplx>) {
     let bar_num = bar_num + 1;
 
     let bnf = bar_num as f32;
@@ -144,7 +144,7 @@ impl Visualizer for Bars {
 impl Default for Bars {
     fn default() -> Self {
         Self {
-            samples: ContiguousFixedQueue::new(),
+            samples: ContiguousFixedQueue::new(DCT_SIZE),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }
@@ -154,7 +154,7 @@ impl Default for Bars {
 impl Default for BarsCircle {
     fn default() -> Self {
         Self {
-            samples: ContiguousFixedQueue::new(),
+            samples: ContiguousFixedQueue::new(DCT_SIZE),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }

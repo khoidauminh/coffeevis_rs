@@ -12,7 +12,7 @@ const SMOOTHING: f32 = 0.97;
 
 pub struct Spectrum {
     buffer: [Cplx; RANGE+1],
-    samples: ContiguousFixedQueue<Cplx, DCT_SIZE>,
+    samples: ContiguousFixedQueue<Cplx>,
     dct: Dct<Cplx>,
 }
 
@@ -20,7 +20,7 @@ impl Default for Spectrum {
     fn default() -> Self {
         Self {
             buffer: [Cplx::zero(); _],
-            samples: ContiguousFixedQueue::new(),
+            samples: ContiguousFixedQueue::new(DCT_SIZE),
             dct: Dct::new(DCT_SIZE),
         }
     }
@@ -28,8 +28,11 @@ impl Default for Spectrum {
 
 impl Spectrum {
     fn prepare(&mut self, stream: &mut crate::AudioBuffer, delta: f32) {
-        stream.get_partial(&mut self.samples, stream.get_recommended_proportion());
-        let mut dct = self.samples.get_copy();
+        stream.get_auto(&mut self.samples);
+        
+        let mut dct = [Cplx::zero(); DCT_SIZE];
+        self.samples.get_copy(&mut dct);
+        
         self.dct.exec(&mut dct);
 
         dct.iter_mut().take(RANGE).enumerate().for_each(|(i, smp)| {

@@ -25,9 +25,6 @@ pub struct AudioBuffer {
 
     normalize: bool,
 
-    reads_since_last_write: usize,
-    recommended_proportion: f32,
-
     window: Option<&'static dyn Window>,
 }
 
@@ -47,9 +44,6 @@ impl AudioBuffer {
             max: 0.0,
 
             normalize: true,
-
-            reads_since_last_write: 0,
-            recommended_proportion: 0.5,
 
             window: None,
         }
@@ -79,19 +73,6 @@ impl AudioBuffer {
         self.silent
     }
 
-    pub fn update_read_stat(&mut self) {
-        self.reads_since_last_write += 1;
-    }
-
-    pub fn get_recommended_proportion(&self) -> f32 {
-        self.recommended_proportion
-    }
-    
-    pub fn update_write_stat(&mut self) {
-        self.recommended_proportion = 1.0 / (self.reads_since_last_write + 1) as f32;
-        self.reads_since_last_write = 0;
-    }
-
     pub fn read_from_input(&mut self, in_buffer: &[f32]) {
         let copysize = in_buffer.len() / 2;
 
@@ -101,8 +82,6 @@ impl AudioBuffer {
 
         self.data.extend(&self.latest);
         self.data.retain_back(BUFFER_CAPACITY);
-
-        self.update_write_stat();
 
         self.last_arrived_samples_count = copysize;
         self.unread_samples_count += copysize;
@@ -150,16 +129,21 @@ impl AudioBuffer {
     pub fn get_new<C: Extend<Cplx>>(&mut self, container: &mut C) {
         container.extend(self.data.iter().cloned());
         self.data.clear();
-        self.update_read_stat();
+    }
+
+    fn push<C: Extend<Cplx>>(&mut self, container: &mut C, amount: usize) {
+        container.extend(self.data.iter().take(amount).cloned());
+        self.data.retain_back(self.data.len() - amount);
     }
 
     #[allow(unused)]
     // Get a portion of all the new samples at a time, consume said proportion.
     pub fn get_partial<C: Extend<Cplx>>(&mut self, container: &mut C, amount: f32) {
-        let amount = (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize;
-        container.extend(self.data.iter().take(amount).cloned());
-        self.data.retain_back(self.data.len() - amount);
-        self.update_read_stat();
+        self.push(container, (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize);
+    }
+
+    pub fn get_auto<C: Extend<Cplx>>(&mut self, container: &mut C) {
+        self.push(container, self.data.len() / 3);
     }
 
     #[allow(unused)]

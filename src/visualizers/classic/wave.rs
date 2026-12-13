@@ -3,12 +3,12 @@ use crate::{
 };
 
 pub struct Wave {
-    samples: ContiguousFixedQueue<Cplx, 1024>
+    samples: ContiguousFixedQueue<Cplx>
 }
 
 impl Default for Wave {
     fn default() -> Self {
-        Self {samples: ContiguousFixedQueue::new()}
+        Self {samples: ContiguousFixedQueue::new(1024)}
     }
 }
 
