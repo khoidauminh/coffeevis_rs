@@ -59,6 +59,10 @@ impl Thunder {
     }
 
     pub fn draw(&self, canvas: &mut Painter) {
+        if self.fade == 0 {
+            return
+        }
+
         self.segments.windows(2).for_each(|pair| {
             let p1 = pair[0];
             let p2 = pair[1];
@@ -181,6 +185,8 @@ impl Visualizer for Rain {
 
         let blue = 0.7 - vol2 * 0.005;
 
+        let rain_vel = (150.0 - vol2).max(0.0);
+
         pix.color(u32::from_be_bytes([
             0xFF,
             0,
@@ -201,7 +207,7 @@ impl Visualizer for Rain {
 
             drop.draw(pix);
 
-            let p = drop.fall(vol2 * 0.01);
+            let p = drop.fall(rain_vel * 0.01);
             if !p {
                 drop.randomize_start();
             }

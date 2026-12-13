@@ -3,12 +3,6 @@ use crate::graphics::Painter;
 #[allow(unused_imports)]
 use super::{P2, Pixel};
 
-pub fn get_idx_fast(cwidth: usize, p: P2) -> usize {
-    let x = p.0.cast_unsigned();
-    let y = p.1.cast_unsigned();
-    y.wrapping_mul(cwidth as u32).wrapping_add(x) as usize
-}
-
 // Raw draws
 impl<'a> Painter<'a> {
     fn step(&self) -> u8 {
@@ -19,21 +13,22 @@ impl<'a> Painter<'a> {
         if self.fill { self.scale } else { 1 }
     }
 
-    fn __plot_i(&mut self, i: usize) {
-        if let Some(p) = self.buffer.get_mut(i) {
-            *p = (self.mixer)(*p, self.color);
-        }
-    }
-
     fn __plot(&mut self, p: P2) {
-        let i = get_idx_fast(self.width, p);
-        self.__plot_i(i);
+        let x = p.0.cast_unsigned();
+        let y = p.1.cast_unsigned();
+
+        if x >= self.width as u32 || y >= self.height as u32 {
+            return;
+        }
+
+        let p = unsafe { self.buffer.get_unchecked_mut((y * self.width as u32 + x) as usize) };
+        *p = (self.mixer)(*p, self.color);
     }
 
     pub fn plot(&mut self, p: P2) {
         let p = p.scale(self.scale).field(self.field);
 
-        for y in 0..self.row_height() as i32 {
+        for y in (0..self.row_height() as i32).step_by(self.step() as usize) {
             for x in 0..self.scale as i32 {
                 self.__plot(P2(p.0 + x, p.1 + y));
             }

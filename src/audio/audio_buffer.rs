@@ -51,6 +51,12 @@ impl AudioBuffer {
 
     pub fn post_init(&mut self) {
         self.data.reserve_exact(BUFFER_CAPACITY);
+
+        // Make sure the visualizers don't crash 
+        // if they happen to access this before 
+        // the first data arrives.
+        self.latest.push(Cplx::zero());
+        self.data.push_back(Cplx::zero());
     }
 
     pub fn init_realtime_wakeup(&mut self, w: &'static dyn Window) {
