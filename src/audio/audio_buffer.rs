@@ -137,7 +137,7 @@ impl AudioBuffer {
         self.data.clear();
     }
 
-    fn push<C: Extend<Cplx>>(&mut self, container: &mut C, amount: usize) {
+    fn extract<C: Extend<Cplx>>(&mut self, container: &mut C, amount: usize) {
         container.extend(self.data.iter().take(amount).cloned());
         self.data.retain_back(self.data.len() - amount);
     }
@@ -145,11 +145,11 @@ impl AudioBuffer {
     #[allow(unused)]
     // Get a portion of all the new samples at a time, consume said proportion.
     pub fn get_partial<C: Extend<Cplx>>(&mut self, container: &mut C, amount: f32) {
-        self.push(container, (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize);
+        self.extract(container, (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize);
     }
 
     pub fn get_auto<C: Extend<Cplx>>(&mut self, container: &mut C) {
-        self.push(container, self.data.len() / 3);
+        self.extract(container, self.data.len() / 3);
     }
 
     #[allow(unused)]
