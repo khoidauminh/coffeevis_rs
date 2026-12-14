@@ -50,8 +50,6 @@ impl AudioBuffer {
     }
 
     pub fn post_init(&mut self) {
-        self.data.reserve_exact(BUFFER_CAPACITY);
-
         // Make sure the visualizers don't crash 
         // if they happen to access this before 
         // the first data arrives.
