@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use winit::window::Window;
 
 use crate::math::Cplx;
-use crate::math::interpolate::decay;
+use crate::math::interpolate::{decay, linearf};
 
 const SILENCE_LIMIT: f32 = 0.0001;
 const AMP_PERSIST_LIMIT: f32 = 0.01;
@@ -96,16 +96,27 @@ impl AudioBuffer {
     }
 
     fn post_process(&mut self) {
+        let mut max_sample_time = 0.0f32;
         let max = {
             let mut max = 0.0f32;
 
-            for i in self.latest.iter() {
-                max = max.max(i.max());
+            for (t, i) in self.latest.iter().enumerate() {
+                let smp = i.max();
+                let t = t as f32;
+                if smp > max {
+                    // Make sure no samples can poke through when 
+                    // we interpolate the volume boost below.
+                    if (smp / t) > (max / max_sample_time) {
+                        max_sample_time = t
+                    }
+                    max = smp;
+                }
             }
 
             max
         };
 
+        let old_max = self.max;
         self.max = decay(self.max, max, REACT_FACTOR);
 
         if self.max < SILENCE_LIMIT {
@@ -120,9 +131,12 @@ impl AudioBuffer {
         }
 
         if self.normalize {
-            let scale: f32 = 1.0 / self.max.max(AMP_PERSIST_LIMIT);
+            let scale_start: f32 = 1.0 / old_max.max(AMP_PERSIST_LIMIT);
+            let scale_end: f32 = 1.0 / self.max.max(AMP_PERSIST_LIMIT);
+            let t_scale = 1.0 / (self.latest.len() as f32).min(max_sample_time + 1.0);
 
-            for i in self.latest.iter_mut() {
+            for (t, i) in self.latest.iter_mut().enumerate() {
+                let scale = linearf(scale_start, scale_end, (t as f32 * t_scale).min(1.0));
                 *i *= scale;
             }
         }
