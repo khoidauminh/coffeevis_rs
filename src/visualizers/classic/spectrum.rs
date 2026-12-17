@@ -1,4 +1,4 @@
-use crate::containers::BoundedQueue;
+use crate::containers::{BoundedQueue, Wrap};
 use crate::graphics::P2;
 use crate::math::Dct;
 use crate::math::{Cplx, interpolate::*};
@@ -105,12 +105,13 @@ impl Visualizer for Spectrum {
             pix.rect_xy(rect_l, middle);
             pix.rect_xy(middle, rect_r);
 
-            let s = self.samples.get((h - y) as usize);
-            let c1 = if s.0 > 0.0 { 255 } else { 0 };
-            let c2 = if s.1 > 0.0 { 255 } else { 0 };
+            if let Some(s) = self.samples.get_wrapped((h - y) as usize) {
+                let c1 = if s.0 > 0.0 { 255 } else { 0 };
+                let c2 = if s.1 > 0.0 { 255 } else { 0 };
 
-            pix.color(u32::from_be_bytes([255, c1, 0, c2]));
-            pix.rect(P2(winwh - 1, ry), 2, 1);
+                pix.color(u32::from_be_bytes([255, c1, 0, c2]));
+                pix.rect(P2(winwh - 1, ry), 2, 1);
+            }
         }
     }
 }

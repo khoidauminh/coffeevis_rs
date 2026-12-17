@@ -32,7 +32,9 @@ impl Visualizer for Ring {
         for i in 1..loop_range {
             let di = i * RANGE / loop_range;
 
-            let smp = *stream.peek_latest().get_wrapped(di);
+            let Some(&smp) = stream.peek_latest().get_wrapped(di) else {
+                break;
+            };
 
             let p = (smp * 0.35 + Cplx::new(0.5, 0.0)) * crate::math::cos_sin(di as f32 * rate);
             let x = (p.0 * size as f32) as i32;

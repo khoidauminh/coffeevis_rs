@@ -36,7 +36,9 @@ fn prepare(
 
     let mut data_c = [0.0; DCT_SIZE];
     for (n, d) in data_c.iter_mut().enumerate() {
-        let smp = samples.get_wrapped(n);
+        let Some(smp) = samples.get_wrapped(n) else {
+            break;
+        };
         *d = smp.0 + smp.1;
     }
 
@@ -130,7 +132,14 @@ impl Visualizer for Bars {
 
             let bar = (bar as usize).clamp(1, pix.logical_height());
 
-            let fade = (128.0 + stream.peek_latest().get_wrapped(idx * 3 / 2).0 * 256.0) as u8;
+            let fade = (128.0
+                + stream
+                    .peek_latest()
+                    .get_wrapped(idx * 3 / 2)
+                    .cloned()
+                    .unwrap_or_default()
+                    .0
+                    * 256.0) as u8;
             let peak = (bar * 255 / pix.logical_height()) as u8;
             let _red = (fade.wrapping_mul(2) / 3).saturating_add(128).max(peak);
 
@@ -224,7 +233,13 @@ impl Visualizer for BarsCircle {
                 hh + ((sizef - bar) * angle.1) as i32 / 2,
             );
 
-            let pulse = (stream.peek_latest().get_wrapped(i * 3 / 2).0 * 32768.0) as u8;
+            let pulse = (stream
+                .peek_latest()
+                .get_wrapped(i * 3 / 2)
+                .cloned()
+                .unwrap_or_default()
+                .0
+                * 32768.0) as u8;
             let peak = (bar as i32 * 255 / size).min(255) as u8;
 
             let r: u8 = 0;

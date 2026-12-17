@@ -37,14 +37,32 @@ impl Visualizer for Lazer {
             let mut smooth = 0.0;
 
             for i in left {
-                smooth = linearf(smooth, stream.peek_latest().get_wrapped(i).0, 0.1);
+                smooth = linearf(
+                    smooth,
+                    stream
+                        .peek_latest()
+                        .get_wrapped(i)
+                        .cloned()
+                        .unwrap_or_default()
+                        .0,
+                    0.1,
+                );
                 sum.0 += smooth;
             }
 
             let mut smooth = 0.0;
 
             for i in right {
-                smooth = linearf(smooth, stream.peek_latest().get_wrapped(i).1, 0.1);
+                smooth = linearf(
+                    smooth,
+                    stream
+                        .peek_latest()
+                        .get_wrapped(i)
+                        .cloned()
+                        .unwrap_or_default()
+                        .1,
+                    0.1,
+                );
                 sum.1 += smooth;
             }
 

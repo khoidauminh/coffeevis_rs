@@ -85,8 +85,8 @@ impl<T> BoundedQueue<T> {
         }
     }
 
-    pub fn get(&self, i: usize) -> &T {
-        &self.data[i]
+    pub fn get(&self, i: usize) -> Option<&T> {
+        self.data.get(i)
     }
 
     pub fn len(&self) -> usize {
@@ -95,8 +95,12 @@ impl<T> BoundedQueue<T> {
 }
 
 impl<T> Wrap<T> for BoundedQueue<T> {
-    fn get_wrapped(&self, i: usize) -> &T {
-        &self.data[i % self.data.len()]
+    fn get_wrapped(&self, i: usize) -> Option<&T> {
+        if self.data.len() != 0 {
+            self.data.get(i % self.data.len())
+        } else {
+            None
+        }
     }
 }
 
@@ -118,12 +122,16 @@ impl<T> Extend<T> for ContiguousFixedQueue<T> {
 }
 
 pub trait Wrap<T> {
-    fn get_wrapped(&self, i: usize) -> &T;
+    fn get_wrapped(&self, i: usize) -> Option<&T>;
 }
 
 impl<T> Wrap<T> for &[T] {
-    fn get_wrapped(&self, i: usize) -> &T {
-        &self[i % self.len()]
+    fn get_wrapped(&self, i: usize) -> Option<&T> {
+        if self.len() != 0 {
+            Some(&self[i % self.len()])
+        } else {
+            None
+        }
     }
 }
 

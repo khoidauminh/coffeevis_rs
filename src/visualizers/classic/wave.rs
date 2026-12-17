@@ -31,7 +31,9 @@ impl Visualizer for Wave {
 
         for x in 0..width {
             let i = self.samples.len() * x / width;
-            let smp = self.samples.get_wrapped(i);
+            let Some(smp) = self.samples.get_wrapped(i) else {
+                break;
+            };
 
             let r: u8 = (smp.0 * 144.0 + 128.0) as u8;
             let b: u8 = (smp.1 * 144.0 + 128.0) as u8;

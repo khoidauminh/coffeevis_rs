@@ -47,8 +47,12 @@ impl Visualizer for Slice {
                     )
                 };
 
-                high += *stream.peek_latest().get_wrapped(i) * j_high;
-                bin += *stream.peek_latest().get_wrapped(i) * j;
+                let Some(&smp) = stream.peek_latest().get_wrapped(i) else {
+                    break;
+                };
+
+                high += smp * j_high;
+                bin += smp * j;
             }
 
             ((bin.l1_norm() / sizef * 2.).min(TAU), high.l1_norm())

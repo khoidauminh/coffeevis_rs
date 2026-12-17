@@ -173,9 +173,22 @@ impl Visualizer for Rain {
 
         let mut new_volume: f32 = 0.0;
         {
-            let mut y: f32 = (*stream.peek_latest().get_wrapped(0)).into();
+            let mut y: f32 = stream
+                .peek_latest()
+                .first()
+                .cloned()
+                .unwrap_or_default()
+                .max();
+
             for i in 1..200 {
-                y = y + 0.25 * (stream.peek_latest().get_wrapped(i).max() - y);
+                y = y + 0.25
+                    * (stream
+                        .peek_latest()
+                        .get_wrapped(i)
+                        .cloned()
+                        .unwrap_or_default()
+                        .max()
+                        - y);
                 new_volume += y;
             }
         }
