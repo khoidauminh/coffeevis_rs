@@ -1,11 +1,16 @@
 use std::cell::RefCell;
 
 use crate::{
-    audio::AudioBuffer, containers::Wrap, data::{DEFAULT_SIZE_WIN, Program}, graphics::{Argb, P2, Painter, Pixel}, math::{
+    audio::AudioBuffer,
+    containers::Wrap,
+    data::{DEFAULT_SIZE_WIN, Program},
+    graphics::{Argb, P2, Painter, Pixel},
+    math::{
         Cplx,
         interpolate::linearf,
         rng::{random_float, random_int},
-    }, visualizers::{Visualizer, VisualizerArgs},
+    },
+    visualizers::{Visualizer, VisualizerArgs},
 };
 
 #[derive(Copy, Clone)]
@@ -60,7 +65,7 @@ impl Thunder {
 
     pub fn draw(&self, canvas: &mut Painter) {
         if self.fade == 0 {
-            return
+            return;
         }
 
         self.segments.windows(2).for_each(|pair| {

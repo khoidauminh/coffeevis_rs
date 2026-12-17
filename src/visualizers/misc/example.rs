@@ -53,7 +53,10 @@ impl Visualizer for Example {
         let pos = self.position.get_or_insert(bound.center());
 
         // Computes the average
-        let sum  = stream.peek_latest().iter().fold(Cplx::zero(), |a, c| a + *c);
+        let sum = stream
+            .peek_latest()
+            .iter()
+            .fold(Cplx::zero(), |a, c| a + *c);
 
         // Updates the position
         self.acceleration += sum / ACCUMULATE_SIZE as f32;

@@ -38,7 +38,7 @@ impl Visualizer for Shaky {
         let VisualizerArgs { pix, stream, .. } = args;
 
         let mut data_f = stream.peek_latest().to_owned();
-  
+
         let sizef = pix.logical_width().min(pix.logical_height()) as f32;
 
         math::integrate_inplace(&mut data_f, 128, math::Normalize::No);

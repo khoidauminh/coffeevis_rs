@@ -13,10 +13,10 @@ const BUFFER_CAPACITY: usize = 1 << 18;
 pub struct AudioBuffer {
     data: VecDeque<Cplx>,
     latest: Vec<Cplx>,
-    
+
     last_arrived_samples_count: usize,
     unread_samples_count: usize,
-    
+
     sample_rate: usize,
 
     silent: u8,
@@ -50,8 +50,8 @@ impl AudioBuffer {
     }
 
     pub fn post_init(&mut self) {
-        // Make sure the visualizers don't crash 
-        // if they happen to access this before 
+        // Make sure the visualizers don't crash
+        // if they happen to access this before
         // the first data arrives.
         self.latest.push(Cplx::zero());
         self.data.push_back(Cplx::zero());
@@ -81,7 +81,8 @@ impl AudioBuffer {
         let copysize = in_buffer.len() / 2;
 
         self.latest.clear();
-        self.latest.extend(in_buffer.chunks_exact(2).map(Cplx::from_slice));
+        self.latest
+            .extend(in_buffer.chunks_exact(2).map(Cplx::from_slice));
         self.post_process();
 
         self.data.extend(&self.latest);
@@ -104,7 +105,7 @@ impl AudioBuffer {
                 let smp = i.max();
                 let t = t as f32;
                 if smp > max {
-                    // Make sure no samples can poke through when 
+                    // Make sure no samples can poke through when
                     // we interpolate the volume boost below.
                     if (smp / t) > (max / max_sample_time) {
                         max_sample_time = t
@@ -157,7 +158,10 @@ impl AudioBuffer {
     #[allow(unused)]
     // Get a portion of all the new samples at a time, consume said proportion.
     pub fn get_partial<C: Extend<Cplx>>(&mut self, container: &mut C, amount: f32) {
-        self.extract(container, (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize);
+        self.extract(
+            container,
+            (self.data.len() as f32 * amount.clamp(0.0, 1.0)) as usize,
+        );
     }
 
     pub fn get_auto<C: Extend<Cplx>>(&mut self, container: &mut C) {

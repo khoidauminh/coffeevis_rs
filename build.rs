@@ -1,9 +1,6 @@
 // Source - https://stackoverflow.com/a/65393488
 use {
-    std::{
-        env,
-        io,
-    },
+    std::{env, io},
     winresource::WindowsResource,
 };
 

@@ -1,14 +1,19 @@
 use crate::{
-    containers::ContiguousFixedQueue, graphics::P2, math::Cplx, visualizers::{Visualizer, VisualizerArgs},
+    containers::{BoundedQueue, Wrap},
+    graphics::P2,
+    math::Cplx,
+    visualizers::{Visualizer, VisualizerArgs},
 };
 
 pub struct Wave {
-    samples: ContiguousFixedQueue<Cplx>
+    samples: BoundedQueue<Cplx>,
 }
 
 impl Default for Wave {
     fn default() -> Self {
-        Self {samples: ContiguousFixedQueue::new(1024)}
+        Self {
+            samples: BoundedQueue::new_empty(1024),
+        }
     }
 }
 
@@ -26,7 +31,7 @@ impl Visualizer for Wave {
 
         for x in 0..width {
             let i = self.samples.len() * x / width;
-            let smp = self.samples.get_slice()[i];
+            let smp = self.samples.get_wrapped(i);
 
             let r: u8 = (smp.0 * 144.0 + 128.0) as u8;
             let b: u8 = (smp.1 * 144.0 + 128.0) as u8;

@@ -21,7 +21,10 @@ impl<'a> Painter<'a> {
             return;
         }
 
-        let p = unsafe { self.buffer.get_unchecked_mut((y * self.width as u32 + x) as usize) };
+        let p = unsafe {
+            self.buffer
+                .get_unchecked_mut((y * self.width as u32 + x) as usize)
+        };
         *p = (self.mixer)(*p, self.color);
     }
 
@@ -76,14 +79,16 @@ impl<'a> Painter<'a> {
 
         for y in (self.field as usize..self.height).step_by(self.step() as usize) {
             let start = y * self.width;
-            self.buffer[start..start+self.width].iter_mut().for_each(|p| *p = p.mix(c));
+            self.buffer[start..start + self.width]
+                .iter_mut()
+                .for_each(|p| *p = p.mix(c));
         }
     }
 
     pub fn fill(&mut self) {
         for y in (self.field as usize..self.height).step_by(self.step() as usize) {
             let start = y * self.width;
-            self.buffer[start..start+self.width].fill(self.color);
+            self.buffer[start..start + self.width].fill(self.color);
         }
     }
 

@@ -1,12 +1,12 @@
 #![allow(warnings)]
 
-use std::collections::{VecDeque};
+use std::collections::VecDeque;
 
 use arrayvec::ArrayVec;
 
-use crate::graphics::{Pixel};
+use crate::graphics::Pixel;
 
-use crate::audio::MovingAverage;
+use crate::containers::{BoundedQueue, MovingAverage};
 
 use crate::graphics::P2;
 use crate::math::interpolate::{linearf, linearfc};
@@ -56,7 +56,10 @@ impl Visualizer for Vectorscope {
         let latest = stream.peek_latest();
 
         let get_cplx = |di: usize| {
-            Cplx::new(latest[di % latest.len()].0, latest[(di + PHASE_OFFSET) % latest.len()].1) * 0.85
+            Cplx::new(
+                latest[di % latest.len()].0,
+                latest[(di + PHASE_OFFSET) % latest.len()].1,
+            ) * 0.85
         };
 
         for _ in 0..SMOOTH_SIZE {
@@ -124,7 +127,7 @@ const TRIGGER_T_NEGATIVE: f32 = -0.02;
 
 pub struct Oscilloscope {
     trigger_point: usize,
-    cache: VecDeque<Cplx>,
+    cache: BoundedQueue<Cplx>,
     crt: CrtPatch,
 }
 
@@ -132,7 +135,7 @@ impl Oscilloscope {
     pub fn new() -> Self {
         Self {
             trigger_point: 0,
-            cache: VecDeque::from(vec![Cplx::zero(); CACHE_BUFFER_SIZE]),
+            cache: BoundedQueue::new_filled(CACHE_BUFFER_SIZE),
             crt: CrtPatch::default(),
         }
     }
@@ -144,7 +147,7 @@ impl Oscilloscope {
         let mut is_positive = true;
         let mut zeros = arrayvec::ArrayVec::<usize, 4>::new();
         let mut smoothed = 0.0f32;
-        let mut smoothed_old_1 = 0.032; 
+        let mut smoothed_old_1 = 0.032;
         let mut smoothed_old_2 = 0.0f32;
 
         for (_, smp) in iter.by_ref().take(START) {
@@ -183,8 +186,6 @@ impl Oscilloscope {
         let VisualizerArgs { pix, stream, .. } = &mut args;
         stream.get_new(&mut self.cache);
 
-        self.cache.retain_back(CACHE_BUFFER_SIZE);
-        
         self.trigger_point = self.find_crossing_point().unwrap_or(0);
 
         let size = pix.logical_size();
@@ -201,7 +202,7 @@ impl Oscilloscope {
 
         pix.clear();
 
-        for x in (0..size.0 as usize) { 
+        for x in (0..size.0 as usize) {
             let iend = {
                 let xscaled = (x as f32 * index_scale) as usize;
                 self.trigger_point + xscaled
@@ -243,8 +244,6 @@ impl Oscilloscope {
     fn perform_1(&mut self, mut args: VisualizerArgs) {
         let VisualizerArgs { pix, stream, .. } = &mut args;
 
-        // let mut buffer = vec![Cplx::zero(); BUFFER_SIZE + PADDING];
-        self.cache.retain_back(CACHE_BUFFER_SIZE);
         stream.get_new(&mut self.cache);
 
         let mut indices = ArrayVec::<usize, STORESIZE>::new();

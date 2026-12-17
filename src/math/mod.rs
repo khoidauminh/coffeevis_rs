@@ -98,7 +98,9 @@ pub mod interpolate {
 
     pub fn smooth_step(a: f32, b: f32, t: f32) -> f32 {
         let t = t - 0.5;
-        let t = t.algebraic_mul(2.0f32.algebraic_sub(2.0f32.algebraic_mul(t.abs()))).algebraic_add(0.5);
+        let t = t
+            .algebraic_mul(2.0f32.algebraic_sub(2.0f32.algebraic_mul(t.abs())))
+            .algebraic_add(0.5);
         a.algebraic_add(b.algebraic_sub(a).algebraic_mul(t))
     }
 

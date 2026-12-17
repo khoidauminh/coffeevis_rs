@@ -1,27 +1,33 @@
-use crate::containers::ContiguousFixedQueue;
+use crate::containers::BoundedQueue;
+use crate::containers::Wrap;
 use crate::data::FFT_SIZE as DCT_SIZE;
 use crate::graphics::{P2, Pixel};
 use crate::math::Dct;
 use crate::math::{self, Cplx, interpolate::linearf};
 use crate::visualizers::{Visualizer, VisualizerArgs};
-use crate::containers::Wrap;
 
 const MAX_BARS: usize = 144;
 const MAX_BARS1: usize = MAX_BARS + 1;
 
 pub struct Bars {
-    pub samples: ContiguousFixedQueue<Cplx>,
+    pub samples: BoundedQueue<Cplx>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
 pub struct BarsCircle {
-    pub samples: ContiguousFixedQueue<Cplx>,
+    pub samples: BoundedQueue<Cplx>,
     pub data: [f32; MAX_BARS + 1],
     pub dct: Dct<f32>,
 }
 
-fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dct: &mut Dct<f32>, samples: &mut ContiguousFixedQueue<Cplx>) {
+fn prepare(
+    stream: &mut crate::AudioBuffer,
+    bar_num: usize,
+    data: &mut [f32],
+    dct: &mut Dct<f32>,
+    samples: &mut BoundedQueue<Cplx>,
+) {
     let bar_num = bar_num + 1;
 
     let bnf = bar_num as f32;
@@ -30,7 +36,7 @@ fn prepare(stream: &mut crate::AudioBuffer, bar_num: usize, data: &mut [f32], dc
 
     let mut data_c = [0.0; DCT_SIZE];
     for (n, d) in data_c.iter_mut().enumerate() {
-        let smp = samples.get_slice()[n];
+        let smp = samples.get_wrapped(n);
         *d = smp.0 + smp.1;
     }
 
@@ -79,7 +85,13 @@ impl Visualizer for Bars {
         let bnf = bar_num as f32;
         let bnf_recip = 1.0 / bnf;
 
-        prepare(stream, bar_num, &mut self.data, &mut self.dct, &mut self.samples);
+        prepare(
+            stream,
+            bar_num,
+            &mut self.data,
+            &mut self.dct,
+            &mut self.samples,
+        );
 
         pix.clear();
         let size = pix.logical_sizeu();
@@ -144,7 +156,7 @@ impl Visualizer for Bars {
 impl Default for Bars {
     fn default() -> Self {
         Self {
-            samples: ContiguousFixedQueue::new(DCT_SIZE),
+            samples: BoundedQueue::new_empty(DCT_SIZE),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }
@@ -154,7 +166,7 @@ impl Default for Bars {
 impl Default for BarsCircle {
     fn default() -> Self {
         Self {
-            samples: ContiguousFixedQueue::new(DCT_SIZE),
+            samples: BoundedQueue::new_empty(DCT_SIZE),
             data: [0.0; _],
             dct: Dct::new(DCT_SIZE),
         }
@@ -179,7 +191,13 @@ impl Visualizer for BarsCircle {
         let wh = pix.logical_width() as i32 / 2;
         let hh = pix.logical_height() as i32 / 2;
 
-        prepare(stream, bar_num, &mut self.data, &mut self.dct, &mut self.samples);
+        prepare(
+            stream,
+            bar_num,
+            &mut self.data,
+            &mut self.dct,
+            &mut self.samples,
+        );
 
         pix.clear();
 
