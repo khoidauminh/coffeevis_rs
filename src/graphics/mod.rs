@@ -8,17 +8,13 @@ use std::ops;
 
 use crate::data::DEFAULT_BG_COLOR;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Default)]
 pub enum RenderEffect {
     None,
     Crt,
-    Interlaced,
-}
 
-impl Default for RenderEffect {
-    fn default() -> Self {
-        RenderEffect::Interlaced
-    }
+    #[default]
+    Interlaced,
 }
 
 pub type Argb = u32;

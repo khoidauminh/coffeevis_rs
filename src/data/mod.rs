@@ -174,7 +174,7 @@ impl Program {
     }
 
     pub fn construct_interval(fps: u32) -> Duration {
-        Duration::from_nanos(1000_000_000_000u64 / fps as u64)
+        Duration::from_nanos(1_000_000_000_000u64 / fps as u64)
     }
 
     pub fn change_fps_frac(&mut self, fps: u32) {

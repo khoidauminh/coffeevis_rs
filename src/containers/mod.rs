@@ -96,7 +96,7 @@ impl<T> BoundedQueue<T> {
 
 impl<T> Wrap<T> for BoundedQueue<T> {
     fn get_wrapped(&self, i: usize) -> Option<&T> {
-        if self.data.len() != 0 {
+        if !self.data.is_empty() {
             self.data.get(i % self.data.len())
         } else {
             None
@@ -127,7 +127,7 @@ pub trait Wrap<T> {
 
 impl<T> Wrap<T> for &[T] {
     fn get_wrapped(&self, i: usize) -> Option<&T> {
-        if self.len() != 0 {
+        if !self.is_empty() {
             Some(&self[i % self.len()])
         } else {
             None

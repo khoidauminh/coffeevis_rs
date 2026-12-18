@@ -82,7 +82,7 @@ impl AudioBuffer {
 
         self.latest.clear();
         self.latest
-            .extend(in_buffer.chunks_exact(2).map(Cplx::from_slice));
+            .extend(in_buffer.as_chunks::<2>().0.iter().map(Cplx::from_slice));
         self.post_process();
 
         self.data.extend(&self.latest);

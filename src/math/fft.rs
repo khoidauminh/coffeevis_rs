@@ -83,8 +83,8 @@ impl Fft {
     }
 
     fn compute_fft_iterative(&self, a: &mut [Cplx]) {
-        let mut chunk4s = a.chunks_exact_mut(4);
-        while let Some([a0, a1, a2, a3]) = chunk4s.next() {
+        let chunk4s = a.as_chunks_mut::<4>().0;
+        for [a0, a1, a2, a3] in chunk4s.iter_mut() {
             let a0pa1 = *a0 + *a1;
             let a0ma1 = *a0 - *a1;
 

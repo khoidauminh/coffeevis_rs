@@ -221,18 +221,17 @@ impl ApplicationHandler for WindowState {
                 if !self.prog.wayland() {
                     *refresh_rate_query_tries = refresh_rate_query_tries.saturating_sub(1);
 
-                    if *refresh_rate_query_tries > 0 && !self.prog.is_refresh_rate_locked() {
-                        if let Some(m) = window.current_monitor() {
-                            if let Some(v) = m.current_video_mode() {
-                                if let Some(r) = v.refresh_rate_millihertz() {
-                                    let r = r.get().min(300_000);
-                                    self.prog.change_fps_frac(r);
-                                    *refresh_rate = self.prog.get_rr_interval();
-                                    println!("New refresh rate updated: {}hz", r as f64 / 1000.0);
-                                    *refresh_rate_query_tries = 0;
-                                }
-                            }
-                        }
+                    if *refresh_rate_query_tries > 0
+                        && !self.prog.is_refresh_rate_locked()
+                        && let Some(m) = window.current_monitor()
+                        && let Some(v) = m.current_video_mode()
+                        && let Some(r) = v.refresh_rate_millihertz()
+                    {
+                        let r = r.get().min(300_000);
+                        self.prog.change_fps_frac(r);
+                        *refresh_rate = self.prog.get_rr_interval();
+                        println!("New refresh rate updated: {}hz", r as f64 / 1000.0);
+                        *refresh_rate_query_tries = 0;
                     }
 
                     let now = Instant::now();

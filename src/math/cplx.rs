@@ -170,7 +170,7 @@ impl Cplx {
         Cplx(x, y)
     }
 
-    pub fn from_slice(x: &[f32]) -> Cplx {
+    pub fn from_slice(x: &[f32; 2]) -> Cplx {
         Cplx(x[0], x[1])
     }
 

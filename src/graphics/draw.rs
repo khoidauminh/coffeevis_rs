@@ -147,14 +147,10 @@ impl<'a> Painter<'a> {
             ];
 
             if filled {
-                coords.chunks_exact(2).for_each(|pair| {
-                    let [c1, c2, ..] = pair else {
-                        return;
-                    };
-
+                coords.as_chunks::<2>().0.iter().for_each(|pair| {
+                    let [c1, c2] = pair;
                     let ps = P2(center.0 + c1.0, center.1 + c1.1);
                     let pe = P2(center.0 + c2.0, center.1 + c2.1);
-
                     self.rect_xy(ps, pe);
                 });
             } else {

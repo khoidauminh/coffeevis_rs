@@ -22,7 +22,7 @@ pub fn get_device_linux() -> Device {
 
 #[cfg(target_os = "windows")]
 pub fn get_device_windows() -> Device {
-    return cpal::default_host().default_output_device().unwrap();
+    cpal::default_host().default_output_device().unwrap()
 }
 
 pub fn get_source() -> cpal::Stream {
